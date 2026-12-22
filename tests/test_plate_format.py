@@ -1,10 +1,4 @@
-"""Tests for plate parsing and the reference tables.
-
-These cover the pure-Python half of the pipeline, so they run without
-TensorFlow, OpenCV, or the trained weights:
-
-    python -m unittest discover tests
-"""
+"""Tests for plate parsing, query normalisation, and reference tables."""
 
 from __future__ import annotations
 
@@ -23,6 +17,7 @@ from lpr.plate_data import (
 )
 from lpr.plate_format import (
     InvalidPlateError,
+    normalize_plate_query,
     parse_plate,
     to_latin_digits,
     to_persian_digits,
@@ -39,17 +34,28 @@ class TestDigitConversion(unittest.TestCase):
     def test_leaves_letters_alone(self):
         self.assertEqual(to_persian_digits("12D34"), "۱۲D۳۴")
 
+    def test_normalize_plate_query(self):
+        self.assertEqual(normalize_plate_query("  ۴۵ س ۸۶۱ "), "45س861")
+        self.assertEqual(normalize_plate_query("79D 797 81"), "79d79781")
+
 
 class TestParsePlate(unittest.TestCase):
     def test_disabled_driver_plate(self):
         plate = parse_plate("12PwD35373")
         self.assertEqual(plate.template, "۱۲♿۳۵۳۷۳")
+        self.assertEqual(plate.prefix, "۱۲")
         self.assertEqual(plate.letter, "♿")
+        self.assertEqual(plate.serial, "۳۵۳")
         self.assertEqual(plate.digits, "۱۲۳۵۳۷۳")
         self.assertEqual(plate.province_code, "۷۳")
         self.assertEqual(plate.province, "فارس")
         self.assertEqual(plate.category, "معلولان و جانبازان")
         self.assertEqual(plate.to_latin(), "1235373")
+
+        payload = plate.to_dict()
+        self.assertEqual(payload["prefix"], "۱۲")
+        self.assertEqual(payload["serial"], "۳۵۳")
+        self.assertEqual(payload["province_code"], "۷۳")
 
     def test_multi_character_class_names(self):
         for raw, letter in (
@@ -63,14 +69,12 @@ class TestParsePlate(unittest.TestCase):
                 self.assertEqual(parse_plate(raw).letter, letter)
 
     def test_alef_is_spelled_out(self):
-        # آ is written الف on a real plate.
         self.assertEqual(parse_plate("12A35373").letter, "الف")
 
     def test_str_is_the_template(self):
         self.assertEqual(str(parse_plate("12D35373")), "۱۲د۳۵۳۷۳")
 
     def test_unassigned_province_code_is_none(self):
-        # 50 is not an issued province code.
         self.assertIsNone(parse_plate("12D35350").province)
 
 
@@ -90,7 +94,6 @@ class TestRejection(unittest.TestCase):
             parse_plate("12D353731")
 
     def test_letter_out_of_position(self):
-        # Misordered OCR output must not be silently reassembled.
         with self.assertRaisesRegex(InvalidPlateError, "third position"):
             parse_plate("1235373D")
 

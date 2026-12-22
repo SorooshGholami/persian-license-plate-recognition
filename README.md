@@ -1,320 +1,159 @@
-# Persian License Plate Recognition
+# Iranian License Plate Recognition (LPR v2.0)
 
-End-to-end detection and recognition of Iranian vehicle license plates.
+[![CI](https://github.com/SorooshGholami/persian-license-plate-recognition/actions/workflows/ci.yml/badge.svg)](https://github.com/SorooshGholami/persian-license-plate-recognition/actions/workflows/ci.yml)
+![Python 3.9–3.11](https://img.shields.io/badge/Python-3.9--3.11-3776ab)
+![Flask + SSE](https://img.shields.io/badge/Web-Flask%20%2B%20Native%20SSE-0ea5e9)
+![License](https://img.shields.io/badge/License-Proprietary-slate)
 
-A fine-tuned **SSD MobileNet V2 FPN** locates the plate in a frame, classical
-OpenCV segmentation splits it into characters, and a **VGG-style CNN** trained
-on the [Iranis dataset](https://github.com/mut-deep/IRANIS-dataset) reads each
-one. The result is validated against the Iranian plate format, resolved to a
-province and vehicle category, and stored to disk (and optionally MySQL).
+End-to-end detection, Persian character recognition, SQLite/MySQL archiving, and a real-time **Control Room web dashboard** for Iranian vehicle license plates.
 
-The same pipeline runs in three modes: **offline** on still images, **live**
-from a camera, and through a **web dashboard**.
+A fine-tuned **SSD MobileNet V2 FPN** locates the plate in a frame, OpenCV connected-component segmentation splits it into characters, and a **VGG-style CNN** trained on the [Iranis dataset](https://github.com/mut-deep/IRANIS-dataset) classifies each glyph in a single batched call. The result is validated against the Iranian 7-digit plate format, resolved to its issuing province and vehicle category, deduplicated temporally across consecutive video frames, and streamed over native **Server-Sent Events (SSE)** to the dashboard.
 
-> **📸 [See real output from the pipeline &rarr;](docs/demo.html)**
+> **Interactive live preview:** [**Open Control Room Demo &rarr;**](https://sorooshgholami.github.io/persian-license-plate-recognition/demo.html)
+> Filter real pipeline captures by Latin or Persian plate text, switch cameras, inspect full-frame/cropped/OCR lightboxes, simulate live passes, and export CSV directly in the browser.
 
-> **⚠️ Proprietary software.** This code is published for reference only. It is
-> **not** open source and may not be used, copied, or modified without prior
-> written permission. See [LICENSE](LICENSE).
+![Iranian LPR v2.0 Control Room](docs/preview-dashboard.png)
 
----
+<details>
+<summary>Full-frame + Cropped Plate + OCR Lightbox Preview</summary>
 
-## راهنمای سریع (فارسی)
+![LPR Capture Inspection Lightbox](docs/preview-lightbox.png)
 
-```bash
-python -m venv .venv && .venv\Scripts\activate    # ویندوز
-pip install -r requirements.txt
-copy .env.example .env                             # تنظیمات را ویرایش کنید
-
-python scripts/detect_image.py --show              # حالت آفلاین (بدون دوربین)
-python scripts/detect_video.py                     # حالت زنده با دوربین
-python scripts/run_web.py                          # داشبورد وب
-```
-
-- تنظیمات (آدرس دوربین، دیتابیس، آستانه‌ها) همه در فایل `.env` هستند.
-- خروجی‌ها در پوشه‌ی `outputs/` ذخیره می‌شوند.
-- وزن مدل‌ها و دیتاست‌ها به‌خاطر حجم داخل این ریپو نیستند &mdash;
-  بخش [Model weights and data](#model-weights-and-data) را ببینید.
+</details>
 
 ---
 
-## Example result
+## What is new in v2.0
 
-| Stage | Output |
-| --- | --- |
-| OCR reads the characters | `97PuV54683` |
-| Validated and converted | ۹۷ع۵۴۶۸۳ |
-| Province (from `83`) | فارس |
-| Category (from `ع`) | حمل و نقل عمومی |
-
-More, with images, on the **[demo page](docs/demo.html)**.
+- **Zero-dependency Dark Control Room UI:** Replaced legacy Bootstrap/jQuery/Socket.IO with a custom glassmorphic dark UI rendering authentic Iranian plates (`I.R. IRAN` band, province code, vehicle category, OCR confidence, and full-frame/crop/OCR inspection lightbox).
+- **Native Server-Sent Events (SSE) + REST API:** Replaced `Flask-SocketIO` with lightweight standard HTTP SSE (`/api/events`) plus `/api/captures`, `/api/stats`, `/api/health`, and UTF-8-BOM `/api/export.csv`. Live detections now include cropped & OCR images in real time.
+- **Built-in SQLite + Disk Search Fallback:** Search works out of the box with zero external database setup (`outputs/lpr.db`, WAL mode), supports both Latin (`45Sin86183`) and Persian (`۴۵س۸۶۱`) queries, and still supports MySQL (`LPR_DB_BACKEND=mysql`).
+- **Temporal Deduplication:** Suppresses redundant saves when the same vehicle stays in frame across consecutive frames (`LPR_DEDUP_SECONDS=5.0`).
+- **One-Command Demo & Docker Mode:** Run `python scripts/run_web.py --demo` or `docker compose up` to launch the full dashboard using real captures with zero GPU, TensorFlow, or camera required.
 
 ---
 
-## How it works
+## Architecture
 
 ```mermaid
 flowchart LR
-    A[Frame<br/>camera or image] --> B[PlateDetector<br/>SSD MobileNet V2 FPN]
-    B --> C[Crop plate<br/>score &gt; 0.7]
-    C --> D[PlateOCR<br/>segment + VGG CNN]
-    D --> E[parse_plate<br/>validate + Persian]
-    E --> F[(outputs/)]
-    E --> G[(MySQL<br/>optional)]
-    E --> H[Web dashboard]
+    A[Frame<br/>RTSP / Webcam / Image] --> B[PlateDetector<br/>SSD MobileNet V2 FPN]
+    B --> C[Clean Crop<br/>score &gt; 0.7]
+    C --> D[PlateOCR<br/>OpenCV + VGG CNN]
+    D --> E[parse_plate<br/>IR-7D Validate + Province]
+    E --> F{Temporal Dedup<br/>5s Window}
+    F --> G[(outputs/ + SQLite / MySQL)]
+    F --> H[Flask REST + SSE<br/>Control Room UI]
 ```
 
-An Iranian civilian plate is **two digits, one letter, three digits, and a
-two-digit province code**. The OCR network emits Latin class names such as
-`12PwD35373`; `lpr.plate_format` validates that shape, converts it to Persian
-(`۱۲♿۳۵۳۷۳`), and looks up the province and category.
-
-The letter's position is enforced. Misordered OCR output such as `1235373D` is
-rejected with a reason rather than silently reassembled into a different but
-valid-looking plate.
+An Iranian civilian plate is **two digits, one Persian letter, three digits, and a two-digit province code**. Raw OCR output such as `12PwD35373` is validated by `lpr.plate_format`, converted to Persian (`۱۲♿۳۵۳۷۳`), and mapped to its province (`فارس`) and category (`معلولان و جانبازان`).
 
 ---
 
-## Project layout
+## Quick Start
 
-```
-.
-├── configs/            pipeline.config, label_map.pbtxt
-├── lpr/                the library — all logic lives here
-│   ├── config.py       every path and tunable, .env-aware
-│   ├── detector.py     plate localisation
-│   ├── ocr.py          character segmentation + recognition
-│   ├── plate_format.py validation, Persian conversion, province lookup
-│   ├── plate_data.py   reference tables (letters, provinces, categories)
-│   ├── plate_render.py draws a plate onto the clean template
-│   ├── camera.py       threaded, self-reconnecting video capture
-│   ├── storage.py      file + database persistence
-│   ├── pipeline.py     ties it all together
-│   ├── vgg.py          the OCR network architecture
-│   └── web/            Flask dashboard
-├── scripts/            command-line entry points
-├── assets/             Persian fonts and the blank plate template
-├── docs/               demo page and its images
-│
-└── (not in this repository — see below)
-    models/             trained weights
-    data/               datasets and TFRecords
-    outputs/            runtime captures
-    third_party/        vendored TensorFlow Object Detection API
-```
-
----
-
-## Setup
-
-Requires **Python 3.9–3.11**.
-
-### 1. Install dependencies
+### 1. Instant Demo Mode (no TensorFlow or camera needed)
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # Windows
-source .venv/bin/activate       # Linux / macOS
-
-pip install -r requirements.txt
-cp .env.example .env            # then edit it
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install Flask
+python scripts/run_web.py --demo --port 5000
 ```
 
-> **TensorFlow version matters.** `requirements.txt` pins `<2.16` because
-> TensorFlow 2.16 switched to Keras 3, which removed `ImageDataGenerator` and
-> cannot load the `.h5` OCR model this project uses.
-
-### 2. Fetch the Object Detection API
-
-The API is not vendored in this repository. Clone it and compile its protobufs:
+Or with Docker:
 
 ```bash
-git clone --depth 1 https://github.com/tensorflow/models third_party/tensorflow_models
-cd third_party/tensorflow_models/research
-protoc object_detection/protos/*.proto --python_out=.
-cd ../../..
+docker compose up --build
 ```
 
-`import lpr` adds `third_party/tensorflow_models/research` (and its `slim`
-sub-package) to `sys.path`, so **no `pip install` of `object_detection` is
-needed**.
+Open <http://127.0.0.1:5000>.
 
-### 3. Model weights and data
+### 2. Full Recognition Pipeline (TensorFlow + OpenCV)
 
-Trained weights and datasets are excluded from version control because of
-their size. Recreate or supply this structure:
+Requires **Python 3.9–3.11** (`requirements.txt` pins `tensorflow<2.16` to preserve compatibility with the trained Keras `.h5` OCR weights and vendored TF Object Detection API).
 
+```bash
+pip install -r requirements.txt
+cp .env.example .env
+
+python scripts/detect_image.py photo.jpg --show      # offline still image
+python scripts/detect_video.py --source 0            # live camera / RTSP
+python scripts/run_web.py --host 0.0.0.0 --port 5000 # live Control Room
 ```
-models/
-├── detection/      SSD checkpoints — ckpt-52 is the trained one (~110 MB)
-├── ocr/            trained_VGG_model.h5 (~23 MB) + labels
-└── pretrained/     COCO checkpoint used as the fine-tuning start
-data/
-├── images/         train/ and test/ — photos + LabelImg XML
-├── records/        TFRecords built from those annotations
-├── samples/        sample photos for offline mode
-└── ocr_chars/      Iranis dataset, one folder per character class
-```
-
-To train them yourself, see [Retraining](#retraining). To use existing
-weights, drop them into `models/` with the names above.
-
-> If you want the weights tracked in git, use
-> [Git LFS](https://git-lfs.com) — GitHub rejects files over 100 MB.
 
 ---
 
-## Usage
+## REST & Real-Time SSE API
 
-### Offline — still images (no camera needed)
+| Endpoint | Method | Purpose |
+| --- | --- | --- |
+| `/` | `GET` | Live Control Room dashboard (MJPEG stream, KPIs, spotlight, live table) |
+| `/search` | `GET` | Archive search by Latin/Persian plate, province, category, and date range |
+| `/api/captures` | `GET` | JSON query (`?plate=&province=&category=&start=&end=&limit=&include_images=0\|1`) |
+| `/api/stats` | `GET` | Telemetry KPIs (totals, unique vehicles, avg confidence, top provinces) |
+| `/api/events` | `GET` | Native Server-Sent Events (`text/event-stream`) pushing live detections |
+| `/api/export.csv` | `GET` | UTF-8-BOM CSV export of filtered captures (Excel-ready Persian text) |
+| `/api/health` | `GET` | JSON service health check (`status`, `version`, `mode`, `db_backend`) |
+| `/api/demo/trigger` | `POST` | Emits one real capture over SSE when running with `--demo` |
 
-```bash
-python scripts/detect_image.py                      # all of data/samples/
-python scripts/detect_image.py photo.jpg --show
-python scripts/detect_image.py photo.jpg --render   # also draw a clean plate
-python scripts/detect_image.py photo.jpg --no-save  # don't touch outputs/
+---
+
+## Project Layout
+
+```text
+.
+├── .github/workflows/ci.yml   pytest + Ruff CI verification
+├── configs/                   pipeline.config, label_map.pbtxt
+├── lpr/
+│   ├── config.py              .env-aware central configuration
+│   ├── detector.py            SSD MobileNet V2 FPN plate detector
+│   ├── ocr.py                 OpenCV character segmentation + VGG CNN
+│   ├── plate_format.py        IR-7D format validation & Persian conversion
+│   ├── plate_data.py          Provinces, letters, vehicle categories
+│   ├── plate_render.py        Clean Iranian plate renderer
+│   ├── camera.py              Threaded, self-reconnecting RTSP/video capture
+│   ├── storage.py             Disk + SQLite (WAL) / MySQL persistence & search
+│   ├── pipeline.py            End-to-end pipeline + temporal deduplication
+│   └── web/                   Flask Control Room (REST + SSE + --demo mode)
+├── scripts/                   CLI entry points (detect_image, detect_video, run_web, train_*)
+├── assets/                    Persian font (Nazaninb.ttf) & blank plate template
+├── docs/                      Interactive GitHub Pages demo & preview screenshots
+├── tests/                     Unit & web API test suite (runs without TF/GPU)
+├── Dockerfile                 Container image for the Control Room
+└── docker-compose.yml         One-command local container deployment
 ```
-
-### Live — camera, RTSP, or video file
-
-```bash
-python scripts/detect_video.py
-python scripts/detect_video.py --source 0                 # webcam
-python scripts/detect_video.py --source video.mp4
-python scripts/detect_video.py --headless                 # no preview window
-```
-
-Press `q` in the preview window (or `Ctrl+C`) to stop.
-
-### Web dashboard
-
-```bash
-python scripts/run_web.py
-python scripts/run_web.py --host 0.0.0.0 --port 8080
-```
-
-Then open <http://127.0.0.1:5000>. The dashboard shows the live stream, pushes
-each newly recognised plate over Socket.IO, and offers a search page (search
-needs the database enabled).
 
 ---
 
 ## Configuration
 
-Everything is set through environment variables, normally via `.env`. See
-[`.env.example`](.env.example) for the full list with comments.
+All settings load from environment variables or `.env` (gitignored). See [`.env.example`](.env.example).
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LPR_CAMERA_SOURCE` | `0` | RTSP URL, video file, or webcam index |
-| `LPR_DETECTION_CHECKPOINT` | `ckpt-52` | Which checkpoint to restore |
+| `LPR_CAMERA_SOURCE` | `0` | RTSP URL, video path, or webcam index |
 | `LPR_DETECTION_THRESHOLD` | `0.7` | Minimum score to crop a plate |
-| `LPR_SEGMENT_MIN_AREA_DIVISOR` | `130` | Smallest blob treated as a character |
-| `LPR_SEGMENT_MAX_AREA_DIVISOR` | `30` | Largest blob treated as a character |
-| `LPR_DB_ENABLED` | `false` | Turn MySQL storage on |
-| `LPR_WEB_PORT` | `5000` | Dashboard port |
-
-**No credentials live in the source code.** The database password and camera
-URL come from `.env`, which is gitignored. Never commit it.
+| `LPR_DEDUP_SECONDS` | `5.0` | Cooldown suppressing duplicate consecutive reads |
+| `LPR_DB_BACKEND` | `sqlite` | `sqlite` (zero-config), `mysql`, or `none` |
+| `LPR_DB_SQLITE_PATH` | `outputs/lpr.db` | SQLite database file path |
+| `LPR_WEB_PORT` | `5000` | Control Room HTTP port |
 
 ---
 
-## Output layout
+## Verification & Tests
 
-```
-outputs/
-└── 2026-08-09/
-    ├── 2026-08-09 15-46-48.52.jpg          full frame, boxes drawn
-    └── 2026-08-09 15-46-48.52/
-        ├── 2026-08-09 15-46-48.52.jpg      cropped plate
-        ├── 2026-08-09 15-46-48.52-OCR.jpg  per-character boxes
-        └── 2026-08-09 15-46-48.52.txt      recognised text
-```
-
-### Database
-
-Optional. When `LPR_DB_ENABLED=true`, two tables are created if missing:
-
-- `Plate(id, plate, plate_fa, province, category, timestamp)`
-- `Error(id, Reason, TimeStamp)` — why a capture failed validation
-
-`timestamp` is hundredths of a second since the epoch, which keeps it a
-sortable integer while preserving capture precision.
-
----
-
-## Retraining
-
-### Detector
+Pure-Python unit tests and Flask REST/SSE integration tests run without TensorFlow or a camera:
 
 ```bash
-# 1. Annotate images with LabelImg into data/images/{train,test}/
-python scripts/xml_to_csv.py            # XML -> CSV
-python scripts/generate_tfrecord.py     # CSV -> TFRecords
-
-# 2. Train (paths in configs/pipeline.config are relative to the repo root)
-python scripts/train_detector.py --num-train-steps 50000
-
-# 3. Optional
-python scripts/train_detector.py --eval
-python scripts/train_detector.py --export
+pytest -v
+ruff check lpr scripts tests
 ```
-
-New checkpoints land in `models/detection/`. Point
-`LPR_DETECTION_CHECKPOINT` at the one you want to use.
-
-### Character OCR
-
-```bash
-python scripts/train_ocr.py --epochs 100
-python scripts/train_ocr.py --output-dir models/ocr_v2   # keep the old model
-```
-
-Training data is `data/ocr_chars/`, one folder per class. The script refuses
-to overwrite an existing model unless you pass `--force`.
-
----
-
-## Troubleshooting
-
-**`ModuleNotFoundError: No module named 'object_detection'`**
-The API was not cloned, or its protobufs were not compiled. See
-[Setup step 2](#2-fetch-the-object-detection-api).
-
-**The camera never connects**
-Check `LPR_CAMERA_SOURCE`. The reader retries forever and logs
-`[camera] stream dropped, reconnecting...`; it will not crash the pipeline.
-
-**Characters are split badly / merged**
-Retune `LPR_SEGMENT_MIN_AREA_DIVISOR` and `LPR_SEGMENT_MAX_AREA_DIVISOR`.
-Bigger divisor = smaller area threshold. Inspect the `-OCR.jpg` output to see
-exactly what was segmented.
-
-**MySQL errors on startup**
-Set `LPR_DB_ENABLED=false`. Storage degrades gracefully: results are always
-written to `outputs/` regardless.
-
----
-
-## Privacy and legal
-
-This software performs automated recognition of vehicle license plates, which
-is personal data in many jurisdictions. Before deploying it, make sure you
-have a lawful basis for the capture, an appropriate retention policy for
-`outputs/` and the database, and any signage or notification your local law
-requires. You are responsible for compliance.
 
 ---
 
 ## License
 
-**Proprietary — all rights reserved.** No permission is granted to use, copy,
-modify, or distribute this software. Publishing the source here does not make
-it open source. See [LICENSE](LICENSE) for the full terms and
-[NOTICE](NOTICE) for third-party components, which keep their own licences.
+**Proprietary — All Rights Reserved.** This repository is a **public source-available preview**; no licence is granted to use, copy, modify, or distribute the software without prior written permission. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-For permission requests: **soroosh1267@gmail.com**
-
-> Note: a public GitHub repository still lets anyone view and fork the code
-> under GitHub's Terms of Service, whatever the LICENSE says. If you need the
-> code to stay genuinely private, make the repository private instead.
+Contact: **soroosh1267@gmail.com**

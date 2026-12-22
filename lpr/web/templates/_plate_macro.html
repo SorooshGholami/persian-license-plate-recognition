@@ -1,0 +1,22 @@
+{% macro render_plate(plate_info, small=true) -%}
+  {% if plate_info %}
+    <span class="ir-plate{% if small %} sm{% endif %}" role="img"
+          aria-label="Iranian plate {{ plate_info.template }}">
+      <span class="pl-band">
+        <span class="pl-flag"><i></i><i></i><i></i></span>
+        <span class="pl-ir">I.R.<br>IRAN</span>
+      </span>
+      <span class="pl-face">
+        <span class="pl-seg">{{ plate_info.prefix }}</span>
+        <span class="pl-seg pl-letter">{{ plate_info.letter }}</span>
+        <span class="pl-seg">{{ plate_info.serial }}</span>
+      </span>
+      <span class="pl-prov">
+        <span class="pl-word">ایران</span>
+        <span class="pl-code">{{ plate_info.province_code }}</span>
+      </span>
+    </span>
+  {% else %}
+    <span class="pill">Unparsed OCR</span>
+  {% endif %}
+{%- endmacro %}

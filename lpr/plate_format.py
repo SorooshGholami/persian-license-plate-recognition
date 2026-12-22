@@ -17,7 +17,7 @@ from lpr.plate_data import CATEGORIES, LATIN_TO_PERSIAN, PROVINCES
 PLATE_DIGIT_COUNT = 7
 
 _EN_TO_FA_DIGITS = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
-_FA_TO_EN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹", "0123456789")
+_FA_TO_EN_DIGITS = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
 
 _NON_DIGIT = re.compile(r"\D")
 
@@ -55,6 +55,16 @@ class PlateInfo:
     """Vehicle category, or ``None`` if the letter is unknown."""
 
     @property
+    def prefix(self) -> str:
+        """Leading two digits, in Persian digits."""
+        return self.digits[0:2]
+
+    @property
+    def serial(self) -> str:
+        """Middle three digits, in Persian digits."""
+        return self.digits[2:5]
+
+    @property
     def province_code(self) -> str:
         """The trailing two-digit province code, in Persian digits."""
         return self.digits[5:7]
@@ -62,6 +72,20 @@ class PlateInfo:
     def to_latin(self) -> str:
         """The digits rendered with Latin numerals, handy for searching."""
         return self.digits.translate(_FA_TO_EN_DIGITS)
+
+    def to_dict(self) -> dict[str, str | None]:
+        """Structured representation for templates, REST APIs, and SSE."""
+        return {
+            "raw": self.raw,
+            "prefix": self.prefix,
+            "letter": self.letter,
+            "serial": self.serial,
+            "province_code": self.province_code,
+            "digits": self.digits,
+            "template": self.template,
+            "province": self.province,
+            "category": self.category,
+        }
 
     def __str__(self) -> str:
         return self.template
@@ -73,8 +97,14 @@ def to_persian_digits(text: str) -> str:
 
 
 def to_latin_digits(text: str) -> str:
-    """Convert any Persian digits in ``text`` to Latin digits."""
+    """Convert any Persian or Arabic-Indic digits in ``text`` to Latin digits."""
     return text.translate(_FA_TO_EN_DIGITS)
+
+
+def normalize_plate_query(query: str) -> str:
+    """Normalise a user search query for case- and numeral-insensitive matching."""
+    cleaned = re.sub(r"\s+", "", query.strip())
+    return to_latin_digits(cleaned).lower()
 
 
 def parse_plate(raw: str) -> PlateInfo:

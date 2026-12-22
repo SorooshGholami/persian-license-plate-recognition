@@ -1,7 +1,7 @@
-# Python 3.9-3.11 is recommended.
+# Python 3.9-3.11 is recommended for TensorFlow inference.
 #
 # TensorFlow is pinned below 2.16 on purpose: 2.16 switched to Keras 3, which
-# removed ImageDataGenerator and cannot load the .h5 OCR model in this repo.
+# removed ImageDataGenerator and cannot load the legacy .h5 OCR model weights.
 tensorflow>=2.8,<2.16
 
 # --- TensorFlow Object Detection API (vendored in third_party/) ---
@@ -24,9 +24,8 @@ matplotlib>=3.5
 arabic-reshaper>=3.0
 python-bidi>=0.4.2
 
-# --- Web dashboard ---
-Flask>=2.2
-Flask-SocketIO>=5.3
+# --- Web dashboard (zero jQuery / Socket.IO — native REST + SSE) ---
+Flask>=3.0
 
-# --- Optional: result storage ---
+# --- Optional: MySQL backend (SQLite is built in and enabled by default) ---
 mysql-connector-python>=8.0

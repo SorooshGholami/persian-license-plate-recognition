@@ -1,7 +1,8 @@
-"""Start the web dashboard: live stream, recent plates, and search.
+"""Start the web dashboard: live stream, recent plates, REST API, and SSE.
 
 Examples:
     python scripts/run_web.py
+    python scripts/run_web.py --demo --port 5050
     python scripts/run_web.py --host 0.0.0.0 --port 8080
 """
 
@@ -22,6 +23,11 @@ def parse_args() -> argparse.Namespace:
         "--port", type=int, default=config.WEB_PORT, help="Bind port."
     )
     parser.add_argument(
+        "--demo",
+        action="store_true",
+        help="Run with bundled real captures (no TensorFlow or camera required).",
+    )
+    parser.add_argument(
         "--debug", action="store_true", help="Enable Flask debug mode."
     )
     return parser.parse_args()
@@ -29,11 +35,12 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    app, socketio = create_app()
+    app = create_app(demo=args.demo)
 
-    print(f"Dashboard: http://{args.host}:{args.port}")
+    mode_label = "DEMO" if args.demo else "LIVE"
+    print(f"LPR Control Room [{mode_label}]: http://{args.host}:{args.port}")
     try:
-        socketio.run(app, host=args.host, port=args.port, debug=args.debug)
+        app.run(host=args.host, port=args.port, debug=args.debug, threaded=True)
     except KeyboardInterrupt:
         print("\nStopping...")
     finally:

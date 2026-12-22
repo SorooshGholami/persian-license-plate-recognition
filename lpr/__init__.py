@@ -8,4 +8,4 @@ from __future__ import annotations
 
 from lpr import bootstrap  # noqa: F401  (side effect: extends sys.path)
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"

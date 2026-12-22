@@ -1,43 +1,97 @@
 <!doctype html>
 <html lang="en">
 <head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>{% block title %}License Plate Recognition{% endblock %}</title>
-	<link href="{{ url_for('static', filename='bootstrap.min.css') }}" rel="stylesheet">
-	<script src="{{ url_for('static', filename='jquery.min.js') }}"></script>
-	<style>
-		body { padding: 1.5rem; }
-		.plate-thumb { max-width: 220px; height: auto; }
-		.plate-fa { font-size: 1.25rem; font-weight: 700; direction: rtl; }
-		.stream { width: 100%; max-width: 900px; border: 1px solid #333; }
-		.search-bar { gap: .5rem; flex-wrap: wrap; }
-		.search-bar .form-control { max-width: 220px; }
-	</style>
-	{% block head %}{% endblock %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}LPR Control Room{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='lpr.css') }}">
+  {% block head %}{% endblock %}
 </head>
 <body>
-	<h1 class="text-center mb-4">{% block heading %}License Plate Recognition{% endblock %}</h1>
 
-	<form class="d-flex search-bar justify-content-center mb-4"
-	      method="get" action="{{ url_for('search') }}">
-		<input name="plate" type="text" placeholder="Plate (e.g. 12PwD35373)" class="form-control">
-		<input name="start" type="text" placeholder="Start: YYYY-MM-DD HH-MM" class="form-control">
-		<input name="end" type="text" placeholder="End: YYYY-MM-DD HH-MM" class="form-control">
-		<button type="submit" class="btn btn-success">Search</button>
-	</form>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-group">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark">LPR</span>
+        <span>Iranian Plate Recognition</span>
+        <span class="ver-pill">v{{ version }}</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}"
+           href="{{ url_for('index') }}">Live Console</a>
+        <a class="nav-link {% if request.endpoint == 'search' %}active{% endif %}"
+           href="{{ url_for('search') }}">Archive &amp; Search</a>
+      </nav>
+    </div>
 
-	{% with messages = get_flashed_messages() %}
-		{% if messages %}
-			<div class="alert alert-warning text-center">
-				{% for message in messages %}<div>{{ message }}</div>{% endfor %}
-			</div>
-		{% endif %}
-	{% endwith %}
+    <div class="top-actions">
+      <span id="sse-status" class="status-pill live" title="Native Server-Sent Events">
+        <span class="pulse-dot"></span>SSE LIVE
+      </span>
+      <span class="status-pill {% if demo_mode %}demo{% endif %}">
+        {{ 'DEMO MODE' if demo_mode else ('DB: ' ~ db_backend|upper) }}
+      </span>
+      {% if demo_mode %}
+      <button type="button" id="simulate-pass-btn" class="btn btn-cyan btn-sm">
+        + Simulate Pass
+      </button>
+      {% endif %}
+      <a id="export-csv-btn" class="btn btn-sm" href="{{ url_for('api_export_csv') }}">
+        Export CSV
+      </a>
+    </div>
+  </div>
+</header>
 
-	{% block content %}{% endblock %}
+<main class="shell">
+  {% with messages = get_flashed_messages() %}
+    {% if messages %}
+      <div class="flash-banner" role="alert">
+        {% for message in messages %}<div>{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
 
-	<script src="{{ url_for('static', filename='bootstrap.min.js') }}"></script>
-	{% block scripts %}{% endblock %}
+  {% block content %}{% endblock %}
+
+  <footer class="footer-bar">
+    <span>Iranian ANPR Control Room &middot; SSD MobileNet V2 FPN + VGG OCR &middot; REST &amp; SSE</span>
+    <span>API: <code>/api/captures</code> &middot; <code>/api/events</code> &middot; <code>/api/stats</code> &middot; <code>/api/health</code></span>
+  </footer>
+</main>
+
+<!-- Inspection Lightbox Modal -->
+<div id="inspect-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-panel">
+    <div class="modal-head">
+      <div>
+        <strong id="modal-title" style="font-family:var(--mono);font-size:0.82rem;">Capture Inspection</strong>
+        <div id="modal-meta" class="card-meta" style="margin-top:0.15rem;"></div>
+      </div>
+      <button type="button" class="btn btn-sm" data-close-modal="1">Close (Esc)</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;justify-content:center;" id="modal-plate"></div>
+      <div id="modal-frame-wrap">
+        <div class="crop-label">Full Camera Frame (Detection Box)</div>
+        <img id="modal-frame-img" class="modal-frame-img" alt="Full frame capture">
+      </div>
+      <div class="modal-grid">
+        <div>
+          <div class="crop-label">Cropped License Plate</div>
+          <img id="modal-crop-img" alt="Cropped plate">
+        </div>
+        <div>
+          <div class="crop-label">Character Segmentation &amp; OCR</div>
+          <img id="modal-ocr-img" alt="OCR segmentation">
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='lpr.js') }}"></script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

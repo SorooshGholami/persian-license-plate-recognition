@@ -1,74 +1,213 @@
 {% extends "base.html" %}
+{% from "_plate_macro.html" import render_plate %}
 
-{% block title %}Live Recognition{% endblock %}
-{% block heading %}Live License Plate Recognition{% endblock %}
-
-{% block head %}
-	<script src="{{ url_for('static', filename='socket.io.js') }}"></script>
-{% endblock %}
+{% block title %}Live Console — Iranian LPR Control Room{% endblock %}
 
 {% block content %}
-	<div class="text-center mb-4">
-		<h3>Camera Stream</h3>
-		<img class="stream" src="{{ url_for('video_feed') }}" alt="Camera stream">
-	</div>
+{% set latest = captures[0] if captures else none %}
 
-	<h3>Recent Plates</h3>
-	<table id="plates" class="table table-striped align-middle">
-		<thead>
-			<tr>
-				<th scope="col">Date</th>
-				<th scope="col">Plate</th>
-				<th scope="col">Persian</th>
-				<th scope="col">Cropped</th>
-				<th scope="col">OCR</th>
-			</tr>
-		</thead>
-		<tbody>
-			{% for capture in captures %}
-			<tr>
-				<td>{{ capture.date }}</td>
-				<td>{{ capture.text }}</td>
-				<td class="plate-fa"></td>
-				<td>
-					{% if capture.plate_image %}
-					<img class="plate-thumb" alt="cropped plate"
-					     src="data:image/jpeg;base64,{{ capture.plate_image }}">
-					{% endif %}
-				</td>
-				<td>
-					{% if capture.ocr_image %}
-					<img class="plate-thumb" alt="ocr result"
-					     src="data:image/jpeg;base64,{{ capture.ocr_image }}">
-					{% endif %}
-				</td>
-			</tr>
-			{% endfor %}
-		</tbody>
-	</table>
-{% endblock %}
+<!-- KPI Strip -->
+<section class="kpi-grid" aria-label="Telemetry summary">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Captures</div>
+    <div class="kpi-value" id="kpi-total">{{ stats.total }}</div>
+    <div class="kpi-sub" id="kpi-total-sub">{{ stats.valid }} validated ({{ stats.valid_rate }}%)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Unique Vehicles</div>
+    <div class="kpi-value" id="kpi-unique">{{ stats.unique_plates }}</div>
+    <div class="kpi-sub">Temporal dedup active</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">{{ 'Avg OCR Confidence' if stats.avg_confidence is not none else 'Validation Rate' }}</div>
+    <div class="kpi-value" id="kpi-conf">
+      {{ (stats.avg_confidence ~ '%') if stats.avg_confidence is not none else (stats.valid_rate ~ '%') }}
+    </div>
+    <div class="kpi-sub">VGG-style CNN (28 classes)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Top Issuing Province</div>
+    <div class="kpi-value fa" id="kpi-province">{{ stats.top_province or '—' }}</div>
+    <div class="kpi-sub">{{ stats.provinces|length }} provinces observed</div>
+  </div>
+</section>
 
-{% block scripts %}
-<script type="text/javascript">
-	$(document).ready(function () {
-		var socket = io();
-		var limit = {{ count_limit }};
+<!-- Hero: Live Camera Stream + Latest Plate Spotlight -->
+<section class="hero-grid">
+  <article class="card">
+    <div class="card-head">
+      <h2 class="card-title"><span class="pulse-dot" style="color:var(--emerald);"></span> Live Camera Feed</h2>
+      <span class="card-meta">{{ 'Bundled 6-camera cycle' if demo_mode else 'RTSP / MJPEG stream' }}</span>
+    </div>
+    <div class="stream-wrap">
+      <img src="{{ url_for('video_feed') }}" alt="Live license plate camera stream">
+      <div class="stream-hud">
+        <div class="hud-row">
+          <span class="hud-badge rec"><span class="pulse-dot"></span>REC &middot; SSD MobileNet V2 FPN</span>
+          <span class="hud-badge">{{ 'DEMO FEED' if demo_mode else 'LIVE STREAM' }}</span>
+        </div>
+        <div class="hud-row">
+          <span class="hud-badge">OCR: Iranis 28-class CNN</span>
+          <span class="hud-badge">Format Validator: IR-7D</span>
+        </div>
+      </div>
+    </div>
+  </article>
 
-		socket.on('create_event', function (msg) {
-			var row = $('<tr>');
-			row.append($('<td>').text(msg.date));
-			row.append($('<td>').text(msg.plate));
-			row.append($('<td>').addClass('plate-fa').text(msg.plate_fa || ''));
-			row.append($('<td>'));
-			row.append($('<td>'));
+  <article class="card" id="spotlight-panel"
+           {% if latest %}data-capture='{{ latest.to_dict() | tojson }}'{% endif %}>
+    <div class="card-head">
+      <h2 class="card-title">Latest Detection</h2>
+      <span class="card-meta" id="spotlight-meta">
+        {% if latest %}{{ latest.camera_id }} &middot; {{ latest.date }}{% else %}Waiting for vehicle...{% endif %}
+      </span>
+    </div>
+    <div class="spotlight-body">
+      <div class="spotlight-plate-stage">
+        <div id="spotlight-plate">
+          {% if latest %}
+            {{ render_plate(latest.plate, small=false) }}
+          {% else %}
+            <span class="pill">No plates detected yet</span>
+          {% endif %}
+        </div>
+        <div class="meta-pills" id="spotlight-pills">
+          {% if latest %}
+            <span class="pill raw">{{ latest.text }}</span>
+            {% if latest.plate and latest.plate.province %}
+              <span class="pill fa">{{ latest.plate.province }}</span>
+            {% endif %}
+            {% if latest.plate and latest.plate.category %}
+              <span class="pill fa">{{ latest.plate.category }}</span>
+            {% endif %}
+            {% if latest.confidence is not none %}
+              <span class="pill conf">{{ '%.1f' % (latest.confidence * 100) }}% OCR</span>
+            {% endif %}
+          {% endif %}
+        </div>
+      </div>
 
-			$('#plates > tbody').prepend(row);
+      <div class="spotlight-crops">
+        <div class="crop-box" data-inspect="1" title="Click to inspect full frame">
+          <div class="crop-label">Cropped Plate</div>
+          {% if latest and latest.plate_image %}
+            <img id="spotlight-crop-img" src="data:image/jpeg;base64,{{ latest.plate_image }}" alt="Cropped plate">
+          {% else %}
+            <img id="spotlight-crop-img" alt="Cropped plate">
+          {% endif %}
+        </div>
+        <div class="crop-box" data-inspect="1" title="Click to inspect OCR boxes">
+          <div class="crop-label">OCR Segmentation</div>
+          {% if latest and latest.ocr_image %}
+            <img id="spotlight-ocr-img" src="data:image/jpeg;base64,{{ latest.ocr_image }}" alt="OCR boxes">
+          {% else %}
+            <img id="spotlight-ocr-img" alt="OCR boxes">
+          {% endif %}
+        </div>
+      </div>
 
-			var rows = $('#plates > tbody > tr');
-			if (rows.length > limit) {
-				rows.last().remove();
-			}
-		});
-	});
-</script>
+      <div class="spotlight-foot">
+        <span>Click any crop to open full-frame lightbox</span>
+        {% if latest %}
+          <button type="button" class="btn btn-sm" data-inspect="1">Inspect Frame</button>
+        {% endif %}
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- Recent Captures Table with Instant Filter -->
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">Recent Detections</h2>
+    <span class="card-meta" id="table-count">{{ captures|length }} shown</span>
+  </div>
+
+  <div class="filter-bar">
+    <input id="filter-plate" class="field field-plate" type="search"
+           placeholder="Filter plate (Latin or Persian, e.g. 79D79781, 45Sin)..." aria-label="Filter by plate">
+    <select id="filter-province" class="field" aria-label="Filter by province">
+      <option value="">All provinces</option>
+      {% for prov in provinces %}
+        <option value="{{ prov }}">{{ prov }}</option>
+      {% endfor %}
+    </select>
+    <select id="filter-category" class="field" aria-label="Filter by category">
+      <option value="">All categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat }}">{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <button type="button" id="filter-reset" class="btn btn-ghost btn-sm">Reset</button>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('search') }}">Full Archive Search</a>
+  </div>
+
+  <div class="table-scroll">
+    <table class="lpr-table">
+      <thead>
+        <tr>
+          <th scope="col">Time &amp; Cam</th>
+          <th scope="col">Iranian Plate</th>
+          <th scope="col">Raw OCR &amp; Conf</th>
+          <th scope="col">Cropped</th>
+          <th scope="col">OCR Boxes</th>
+          <th scope="col">Inspect</th>
+        </tr>
+      </thead>
+      <tbody id="live-plates-body" data-limit="{{ count_limit }}">
+        {% for cap in captures %}
+        <tr data-capture='{{ cap.to_dict() | tojson }}'
+            data-raw="{{ cap.text|lower }}"
+            data-fa="{{ (cap.plate.template if cap.plate else '')|lower }}"
+            data-province="{{ (cap.plate.province or '') if cap.plate else '' }}"
+            data-category="{{ (cap.plate.category or '') if cap.plate else '' }}">
+          <td class="cell-time">
+            <div>{{ cap.date }}</div>
+            <span class="cam-tag">{{ cap.camera_id }}</span>
+          </td>
+          <td>
+            {{ render_plate(cap.plate, small=true) }}
+            {% if cap.plate and (cap.plate.province or cap.plate.category) %}
+              <div class="cell-meta">
+                {{ cap.plate.province or '' }}{% if cap.plate.province and cap.plate.category %} &middot; {% endif %}{{ cap.plate.category or '' }}
+              </div>
+            {% endif %}
+          </td>
+          <td>
+            <div class="meta-pills" style="justify-content:flex-start;">
+              <span class="pill raw">{{ cap.text }}</span>
+              {% if cap.confidence is not none %}
+                <span class="pill conf">{{ '%.1f' % (cap.confidence * 100) }}%</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            {% if cap.plate_image %}
+              <button type="button" class="thumb-btn" data-inspect="1">
+                <img src="data:image/jpeg;base64,{{ cap.plate_image }}" alt="Cropped {{ cap.text }}">
+              </button>
+            {% else %}<span class="card-meta">—</span>{% endif %}
+          </td>
+          <td>
+            {% if cap.ocr_image %}
+              <button type="button" class="thumb-btn" data-inspect="1">
+                <img src="data:image/jpeg;base64,{{ cap.ocr_image }}" alt="OCR {{ cap.text }}">
+              </button>
+            {% else %}<span class="card-meta">—</span>{% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-sm" data-inspect="1">Inspect</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr class="empty-row">
+          <td colspan="6" class="empty-state">
+            No captures yet. Point a camera at a vehicle or start with <code>--demo</code>.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

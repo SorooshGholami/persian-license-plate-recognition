@@ -1,46 +1,104 @@
 {% extends "base.html" %}
+{% from "_plate_macro.html" import render_plate %}
 
-{% block title %}Search Plates{% endblock %}
-{% block heading %}Search Captured Plates{% endblock %}
+{% block title %}Archive &amp; Search — Iranian LPR Control Room{% endblock %}
 
 {% block content %}
-	{% if captures %}
-		<p class="text-muted">{{ captures | length }} result(s).</p>
-		<table class="table table-striped align-middle">
-			<thead>
-				<tr>
-					<th scope="col">Date</th>
-					<th scope="col">Plate</th>
-					<th scope="col">Cropped</th>
-					<th scope="col">OCR</th>
-				</tr>
-			</thead>
-			<tbody>
-				{% for capture in captures %}
-				<tr>
-					<td>{{ capture.date }}</td>
-					<td>{{ capture.text }}</td>
-					<td>
-						{% if capture.plate_image %}
-						<img class="plate-thumb" alt="cropped plate"
-						     src="data:image/jpeg;base64,{{ capture.plate_image }}">
-						{% endif %}
-					</td>
-					<td>
-						{% if capture.ocr_image %}
-						<img class="plate-thumb" alt="ocr result"
-						     src="data:image/jpeg;base64,{{ capture.ocr_image }}">
-						{% endif %}
-					</td>
-				</tr>
-				{% endfor %}
-			</tbody>
-		</table>
-	{% else %}
-		<p class="text-center text-muted">
-			No results. Search by plate text, by date range, or both.
-		</p>
-	{% endif %}
+<section class="card">
+  <div class="card-head">
+    <h2 class="card-title">Archive &amp; Plate Search</h2>
+    <span class="card-meta">{{ captures|length }} matching capture(s)</span>
+  </div>
 
-	<p class="text-center"><a href="{{ url_for('index') }}">&larr; Back to live view</a></p>
+  <form class="filter-bar" method="get" action="{{ url_for('search') }}">
+    <input name="plate" value="{{ filters.plate }}" class="field field-plate" type="text"
+           placeholder="Plate (Latin or Persian, e.g. 45Sin86183)" aria-label="Plate query">
+    <select name="province" class="field" aria-label="Province">
+      <option value="">All provinces</option>
+      {% for prov in provinces %}
+        <option value="{{ prov }}" {% if filters.province == prov %}selected{% endif %}>{{ prov }}</option>
+      {% endfor %}
+    </select>
+    <select name="category" class="field" aria-label="Category">
+      <option value="">All categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+      {% endfor %}
+    </select>
+    <input name="start" value="{{ filters.start }}" class="field" style="min-width:198px;" type="text"
+           placeholder="Start: YYYY-MM-DD HH-MM" aria-label="Start time">
+    <input name="end" value="{{ filters.end }}" class="field" style="min-width:198px;" type="text"
+           placeholder="End: YYYY-MM-DD HH-MM" aria-label="End time">
+    <button type="submit" class="btn btn-primary btn-sm">Search</button>
+    <a class="btn btn-ghost btn-sm" href="{{ url_for('search') }}">Clear</a>
+    <a class="btn btn-sm"
+       href="{{ url_for('api_export_csv', plate=filters.plate, province=filters.province, category=filters.category, start=filters.start, end=filters.end) }}">
+      Export Filtered CSV
+    </a>
+  </form>
+
+  <div class="table-scroll">
+    <table class="lpr-table">
+      <thead>
+        <tr>
+          <th scope="col">Time &amp; Cam</th>
+          <th scope="col">Iranian Plate</th>
+          <th scope="col">Raw OCR &amp; Conf</th>
+          <th scope="col">Cropped</th>
+          <th scope="col">OCR Boxes</th>
+          <th scope="col">Inspect</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cap in captures %}
+        <tr data-capture='{{ cap.to_dict() | tojson }}'>
+          <td class="cell-time">
+            <div>{{ cap.date }}</div>
+            <span class="cam-tag">{{ cap.camera_id }}</span>
+          </td>
+          <td>
+            {{ render_plate(cap.plate, small=true) }}
+            {% if cap.plate and (cap.plate.province or cap.plate.category) %}
+              <div class="cell-meta">
+                {{ cap.plate.province or '' }}{% if cap.plate.province and cap.plate.category %} &middot; {% endif %}{{ cap.plate.category or '' }}
+              </div>
+            {% endif %}
+          </td>
+          <td>
+            <div class="meta-pills" style="justify-content:flex-start;">
+              <span class="pill raw">{{ cap.text }}</span>
+              {% if cap.confidence is not none %}
+                <span class="pill conf">{{ '%.1f' % (cap.confidence * 100) }}%</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            {% if cap.plate_image %}
+              <button type="button" class="thumb-btn" data-inspect="1">
+                <img src="data:image/jpeg;base64,{{ cap.plate_image }}" alt="Cropped {{ cap.text }}">
+              </button>
+            {% else %}<span class="card-meta">—</span>{% endif %}
+          </td>
+          <td>
+            {% if cap.ocr_image %}
+              <button type="button" class="thumb-btn" data-inspect="1">
+                <img src="data:image/jpeg;base64,{{ cap.ocr_image }}" alt="OCR {{ cap.text }}">
+              </button>
+            {% else %}<span class="card-meta">—</span>{% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-sm" data-inspect="1">Inspect</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="6" class="empty-state">
+            No matching plates found. Try another plate number, province, category, or date range.
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}

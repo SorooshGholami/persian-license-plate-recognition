@@ -1,0 +1,13 @@
+services:
+  lpr-dashboard:
+    build: .
+    container_name: lpr-control-room
+    ports:
+      - "5000:5000"
+    environment:
+      LPR_WEB_HOST: 0.0.0.0
+      LPR_WEB_PORT: 5000
+      LPR_DB_BACKEND: sqlite
+    volumes:
+      - ./outputs:/app/outputs
+    restart: unless-stopped

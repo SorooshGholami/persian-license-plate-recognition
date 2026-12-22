@@ -52,6 +52,18 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _resolve_db_backend() -> str:
+    explicit = os.getenv("LPR_DB_BACKEND", "").strip().lower()
+    if explicit in {"sqlite", "mysql", "none"}:
+        return explicit
+    legacy_flag = os.getenv("LPR_DB_ENABLED", "").strip().lower()
+    if legacy_flag in {"1", "true", "yes"}:
+        return "mysql"
+    if legacy_flag in {"0", "false", "no"}:
+        return "sqlite"
+    return "sqlite"
+
+
 # --------------------------------------------------------------------------
 # Directories
 # --------------------------------------------------------------------------
@@ -59,6 +71,8 @@ CONFIGS_DIR = ROOT_DIR / "configs"
 MODELS_DIR = ROOT_DIR / "models"
 ASSETS_DIR = ROOT_DIR / "assets"
 DATA_DIR = ROOT_DIR / "data"
+DOCS_DIR = ROOT_DIR / "docs"
+DOCS_IMAGES_DIR = DOCS_DIR / "images"
 OUTPUTS_DIR = ROOT_DIR / "outputs"
 VENDOR_DIR = ROOT_DIR / "third_party" / "tensorflow_models"
 
@@ -93,6 +107,9 @@ PLATE_RESIZE_WIDTH = _env_int("LPR_PLATE_RESIZE_WIDTH", 400)
 #: Connected components outside ``area/DIVISOR`` bounds are not characters.
 SEGMENT_MIN_AREA_DIVISOR = _env_int("LPR_SEGMENT_MIN_AREA_DIVISOR", 130)
 SEGMENT_MAX_AREA_DIVISOR = _env_int("LPR_SEGMENT_MAX_AREA_DIVISOR", 30)
+
+#: Skip persisting identical consecutive plate reads within this window (sec).
+DEDUP_SECONDS = _env_float("LPR_DEDUP_SECONDS", 5.0)
 
 #: Class order used when the pickled LabelBinarizer cannot be read. It matches
 #: the alphabetically sorted Iranis class folders the model was trained on.
@@ -140,12 +157,14 @@ CAMERA_SOURCE = _env_str("LPR_CAMERA_SOURCE", "0")
 CAMERA_RECONNECT_DELAY = _env_float("LPR_CAMERA_RECONNECT_DELAY", 2.0)
 
 # --------------------------------------------------------------------------
-# Database (optional -- results are always written to disk regardless)
+# Database (SQLite by default, optional MySQL, or "none" for disk-only)
 # --------------------------------------------------------------------------
-DB_ENABLED = _env_str("LPR_DB_ENABLED", "false").lower() in {"1", "true", "yes"}
+DB_BACKEND = _resolve_db_backend()
+DB_ENABLED = DB_BACKEND != "none"
+DB_SQLITE_PATH = Path(_env_str("LPR_DB_SQLITE_PATH", str(OUTPUTS_DIR / "lpr.db")))
 DB_HOST = _env_str("LPR_DB_HOST", "127.0.0.1")
 DB_PORT = _env_int("LPR_DB_PORT", 3306)
-DB_USER = _env_str("LPR_DB_USER", "root")
+DB_USER = _env_str("LPR_DB_USER", "lpr")
 DB_PASSWORD = _env_str("LPR_DB_PASSWORD", "")
 DB_NAME = _env_str("LPR_DB_NAME", "License_Plate_OCR")
 
@@ -155,8 +174,8 @@ DB_NAME = _env_str("LPR_DB_NAME", "License_Plate_OCR")
 WEB_HOST = _env_str("LPR_WEB_HOST", "127.0.0.1")
 WEB_PORT = _env_int("LPR_WEB_PORT", 5000)
 WEB_SECRET_KEY = _env_str("LPR_WEB_SECRET_KEY", "change-me")
-#: How many recent plates the dashboard shows.
-WEB_PLATE_LIMIT = _env_int("LPR_WEB_PLATE_LIMIT", 20)
+#: How many recent plates the dashboard shows by default.
+WEB_PLATE_LIMIT = _env_int("LPR_WEB_PLATE_LIMIT", 25)
 
 #: Timestamp formats shared by the storage layer and the web app.
 DATE_FORMAT = "%Y-%m-%d"

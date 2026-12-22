@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, Plus } from 'lucide-react';
+import { Database, Download, Plus, Radio } from 'lucide-react';
 import { ALL_CATEGORIES, CAMERA_FEEDS, createInitialCaptures } from './data/mockCaptures';
 import type { LiveFilterState, PlateCapture } from './types/anpr';
 import {
@@ -250,48 +250,32 @@ export default function App() {
             </div>
           </div>
 
-          {/* Zone 2: Primary Navigation Views (Desktop) */}
+          {/* Zone 2: Primary Navigation Views (Desktop Frosted Pill Dock) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-6 h-full"
+            className="hidden md:flex items-center"
           >
-            <button
-              type="button"
-              onClick={() => setActiveView('live')}
-              aria-current={activeView === 'live' ? 'page' : undefined}
-              className={`relative h-full inline-flex items-center text-[13.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
-                activeView === 'live'
-                  ? 'text-[var(--ink)] font-semibold'
-                  : 'text-[var(--ink-muted)] font-medium hover:text-[var(--ink)]'
-              }`}
-            >
-              <span>Live Monitor</span>
-              {activeView === 'live' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full bg-[var(--accent)]"
-                />
-              )}
-            </button>
+            <div className="nav-glass-dock">
+              <button
+                type="button"
+                onClick={() => setActiveView('live')}
+                aria-current={activeView === 'live' ? 'page' : undefined}
+                className={`nav-glass-tab ${activeView === 'live' ? 'is-active' : ''}`}
+              >
+                <Radio className="w-3.5 h-3.5 shrink-0" />
+                <span>Live Monitor</span>
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setActiveView('archive')}
-              aria-current={activeView === 'archive' ? 'page' : undefined}
-              className={`relative h-full inline-flex items-center text-[13.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
-                activeView === 'archive'
-                  ? 'text-[var(--ink)] font-semibold'
-                  : 'text-[var(--ink-muted)] font-medium hover:text-[var(--ink)]'
-              }`}
-            >
-              <span>Archive & Search</span>
-              {activeView === 'archive' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-[2.5px] rounded-t-full bg-[var(--accent)]"
-                />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={() => setActiveView('archive')}
+                aria-current={activeView === 'archive' ? 'page' : undefined}
+                className={`nav-glass-tab ${activeView === 'archive' ? 'is-active' : ''}`}
+              >
+                <Database className="w-3.5 h-3.5 shrink-0" />
+                <span>Archive & Search</span>
+              </button>
+            </div>
           </nav>
 
           {/* Zone 3: Live SSE Telemetry & Instrument Controls */}
@@ -340,46 +324,28 @@ export default function App() {
         </div>
 
         {/* Compact Mobile Navigation Sub-Bar */}
-        <div className="md:hidden border-t border-[var(--border-subtle)] px-4 h-[42px] flex items-center justify-between gap-2 bg-[var(--surface-subtle)]">
+        <div className="md:hidden border-t border-[var(--border-subtle)] px-4 py-1.5 flex items-center justify-center bg-[var(--surface-subtle)]">
           <nav
             aria-label="Mobile navigation"
-            className="flex items-center gap-4 h-full shrink-0"
+            className="nav-glass-dock"
           >
             <button
               type="button"
               onClick={() => setActiveView('live')}
               aria-current={activeView === 'live' ? 'page' : undefined}
-              className={`relative h-full inline-flex items-center text-xs whitespace-nowrap ${
-                activeView === 'live'
-                  ? 'text-[var(--ink)] font-bold'
-                  : 'text-[var(--ink-muted)] font-semibold'
-              }`}
+              className={`nav-glass-tab !h-[30px] !px-3 !text-[12px] ${activeView === 'live' ? 'is-active' : ''}`}
             >
+              <Radio className="w-3.5 h-3.5 shrink-0" />
               <span>Live Monitor</span>
-              {activeView === 'live' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent)]"
-                />
-              )}
             </button>
             <button
               type="button"
               onClick={() => setActiveView('archive')}
               aria-current={activeView === 'archive' ? 'page' : undefined}
-              className={`relative h-full inline-flex items-center text-xs whitespace-nowrap ${
-                activeView === 'archive'
-                  ? 'text-[var(--ink)] font-bold'
-                  : 'text-[var(--ink-muted)] font-semibold'
-              }`}
+              className={`nav-glass-tab !h-[30px] !px-3 !text-[12px] ${activeView === 'archive' ? 'is-active' : ''}`}
             >
+              <Database className="w-3.5 h-3.5 shrink-0" />
               <span>Archive & Search</span>
-              {activeView === 'archive' && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-[2px] bg-[var(--accent)]"
-                />
-              )}
             </button>
           </nav>
         </div>

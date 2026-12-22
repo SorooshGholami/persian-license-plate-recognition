@@ -153,6 +153,71 @@ header {
   border-color: rgba(125, 211, 252, 0.68);
 }
 
+/* Primary Top Navigation Frosted Glass Pill Dock */
+.nav-glass-dock {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+  background: rgba(16, 20, 30, 0.34);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(241, 245, 249, 0.18);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22), 0 6px 18px -10px rgba(8, 12, 22, 0.55);
+}
+
+.nav-glass-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 36px;
+  padding: 0 1.05rem;
+  border-radius: 9.5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #CBD5E1;
+  font-family: "Outfit", "Plus Jakarta Sans", sans-serif;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    background 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 220ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.nav-glass-tab svg {
+  color: #94A3B8;
+  transition: color 180ms ease, transform 200ms ease;
+}
+.nav-glass-tab:hover {
+  color: #FFFFFF;
+  background: rgba(241, 245, 249, 0.10);
+  border-color: rgba(241, 245, 249, 0.16);
+}
+.nav-glass-tab:hover svg {
+  color: #7DD3FC;
+}
+.nav-glass-tab.is-active {
+  color: #FFFFFF;
+  background: linear-gradient(135deg, rgba(125, 211, 252, 0.24) 0%, rgba(56, 130, 226, 0.54) 55%, rgba(29, 78, 216, 0.68) 100%);
+  border-color: rgba(186, 230, 253, 0.44);
+  box-shadow:
+    0 6px 18px -6px rgba(37, 99, 235, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.30);
+}
+.nav-glass-tab.is-active svg {
+  color: #E0F2FE;
+}
+.nav-glass-tab:active {
+  transform: scale(0.97);
+}
+
 /* Bold Glass SSE Live Pill */
 .sse-live-pill {
   position: relative;

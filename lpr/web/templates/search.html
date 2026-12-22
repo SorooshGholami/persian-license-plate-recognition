@@ -1,50 +1,52 @@
 {% extends "base.html" %}
 {% from "_plate_macro.html" import render_plate %}
 
-{% block title %}Archive &amp; Search — Iranian LPR Control Room{% endblock %}
+{% block title %}Archive &amp; Search — Iranian Plate Recognition{% endblock %}
 
 {% block content %}
-<section class="card">
+<section class="instrument-card">
   <div class="card-head">
-    <h2 class="card-title">Archive &amp; Plate Search</h2>
-    <span class="card-meta">{{ captures|length }} matching capture(s)</span>
+    <span class="card-kicker">Archive &amp; Historical Search</span>
+    <span class="card-meta tabular-nums">{{ captures|length }} matching capture(s)</span>
   </div>
 
-  <form class="filter-bar" method="get" action="{{ url_for('search') }}">
-    <input name="plate" value="{{ filters.plate }}" class="field field-plate" type="text"
-           placeholder="Plate (Latin or Persian, e.g. 45Sin86183)" aria-label="Plate query">
-    <select name="province" class="field" aria-label="Province">
+  <form class="filter-toolbar" method="get" action="{{ url_for('search') }}">
+    <div class="search-wrap">
+      <input name="plate" value="{{ filters.plate }}" class="field-tactile" type="text"
+             placeholder="Plate (Latin or Persian, e.g. 45Sin86183)" aria-label="Plate query">
+    </div>
+    <select name="province" class="field-tactile" aria-label="Province">
       <option value="">All provinces</option>
       {% for prov in provinces %}
         <option value="{{ prov }}" {% if filters.province == prov %}selected{% endif %}>{{ prov }}</option>
       {% endfor %}
     </select>
-    <select name="category" class="field" aria-label="Category">
+    <select name="category" class="field-tactile" aria-label="Category">
       <option value="">All categories</option>
       {% for cat in categories %}
         <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
       {% endfor %}
     </select>
-    <input name="start" value="{{ filters.start }}" class="field" style="min-width:198px;" type="text"
+    <input name="start" value="{{ filters.start }}" class="field-tactile" style="width:198px;" type="text"
            placeholder="Start: YYYY-MM-DD HH-MM" aria-label="Start time">
-    <input name="end" value="{{ filters.end }}" class="field" style="min-width:198px;" type="text"
+    <input name="end" value="{{ filters.end }}" class="field-tactile" style="width:198px;" type="text"
            placeholder="End: YYYY-MM-DD HH-MM" aria-label="End time">
-    <button type="submit" class="btn btn-primary btn-sm">Search</button>
-    <a class="btn btn-ghost btn-sm" href="{{ url_for('search') }}">Clear</a>
-    <a class="btn btn-sm"
+    <button type="submit" class="btn btn-primary-tactile btn-sm">Search</button>
+    <a class="btn btn-secondary-tactile btn-sm" href="{{ url_for('search') }}">Clear</a>
+    <a class="btn btn-accent-tactile btn-sm"
        href="{{ url_for('api_export_csv', plate=filters.plate, province=filters.province, category=filters.category, start=filters.start, end=filters.end) }}">
       Export Filtered CSV
     </a>
   </form>
 
   <div class="table-scroll">
-    <table class="lpr-table">
+    <table class="stream-table">
       <thead>
         <tr>
-          <th scope="col">Time &amp; Cam</th>
+          <th scope="col">Time &amp; Channel</th>
           <th scope="col">Iranian Plate</th>
           <th scope="col">Raw OCR &amp; Conf</th>
-          <th scope="col">Cropped</th>
+          <th scope="col">Cropped Plate</th>
           <th scope="col">OCR Boxes</th>
           <th scope="col">Inspect</th>
         </tr>
@@ -52,23 +54,23 @@
       <tbody>
         {% for cap in captures %}
         <tr data-capture='{{ cap.to_dict() | tojson }}'>
-          <td class="cell-time">
+          <td class="time-cell tabular-nums">
             <div>{{ cap.date }}</div>
-            <span class="cam-tag">{{ cap.camera_id }}</span>
+            <span class="cam-badge">{{ cap.camera_id }}</span>
           </td>
           <td>
             {{ render_plate(cap.plate, small=true) }}
             {% if cap.plate and (cap.plate.province or cap.plate.category) %}
-              <div class="cell-meta">
+              <div class="plate-sub font-persian">
                 {{ cap.plate.province or '' }}{% if cap.plate.province and cap.plate.category %} &middot; {% endif %}{{ cap.plate.category or '' }}
               </div>
             {% endif %}
           </td>
           <td>
-            <div class="meta-pills" style="justify-content:flex-start;">
-              <span class="pill raw">{{ cap.text }}</span>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+              <span class="badge mono accent">{{ cap.text }}</span>
               {% if cap.confidence is not none %}
-                <span class="pill conf">{{ '%.1f' % (cap.confidence * 100) }}%</span>
+                <span class="badge conf">{{ '%.1f' % (cap.confidence * 100) }}%</span>
               {% endif %}
             </div>
           </td>
@@ -87,13 +89,13 @@
             {% else %}<span class="card-meta">—</span>{% endif %}
           </td>
           <td>
-            <button type="button" class="btn btn-sm" data-inspect="1">Inspect</button>
+            <button type="button" class="btn btn-secondary-tactile btn-sm" data-inspect="1">Inspect</button>
           </td>
         </tr>
         {% else %}
         <tr>
           <td colspan="6" class="empty-state">
-            No matching plates found. Try another plate number, province, category, or date range.
+            No matching captures found. Try another plate number, province, category, or date range.
           </td>
         </tr>
         {% endfor %}

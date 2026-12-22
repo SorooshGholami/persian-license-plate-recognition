@@ -1,103 +1,123 @@
 {% extends "base.html" %}
 {% from "_plate_macro.html" import render_plate %}
 
-{% block title %}Live Console — Iranian LPR Control Room{% endblock %}
+{% block title %}Live Monitor — Iranian Plate Recognition{% endblock %}
 
 {% block content %}
 {% set latest = captures[0] if captures else none %}
 
-<!-- KPI Strip -->
-<section class="kpi-grid" aria-label="Telemetry summary">
-  <div class="kpi-card">
-    <div class="kpi-label">Total Captures</div>
-    <div class="kpi-value" id="kpi-total">{{ stats.total }}</div>
-    <div class="kpi-sub" id="kpi-total-sub">{{ stats.valid }} validated ({{ stats.valid_rate }}%)</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Unique Vehicles</div>
-    <div class="kpi-value" id="kpi-unique">{{ stats.unique_plates }}</div>
-    <div class="kpi-sub">Temporal dedup active</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">{{ 'Avg OCR Confidence' if stats.avg_confidence is not none else 'Validation Rate' }}</div>
-    <div class="kpi-value" id="kpi-conf">
-      {{ (stats.avg_confidence ~ '%') if stats.avg_confidence is not none else (stats.valid_rate ~ '%') }}
-    </div>
-    <div class="kpi-sub">VGG-style CNN (28 classes)</div>
-  </div>
-  <div class="kpi-card">
-    <div class="kpi-label">Top Issuing Province</div>
-    <div class="kpi-value fa" id="kpi-province">{{ stats.top_province or '—' }}</div>
-    <div class="kpi-sub">{{ stats.provinces|length }} provinces observed</div>
-  </div>
-</section>
-
-<!-- Hero: Live Camera Stream + Latest Plate Spotlight -->
-<section class="hero-grid">
-  <article class="card">
+<!-- Hero 7/5 Balanced Split: Optical Camera Viewport + Latest Recognition Spotlight -->
+<section class="hero-split">
+  <!-- Left (7 cols): Camera Feed Viewport -->
+  <article class="instrument-card camera-card">
     <div class="card-head">
-      <h2 class="card-title"><span class="pulse-dot" style="color:var(--emerald);"></span> Live Camera Feed</h2>
-      <span class="card-meta">{{ 'Bundled 6-camera cycle' if demo_mode else 'RTSP / MJPEG stream' }}</span>
+      <span class="card-kicker">
+        <span class="sse-dot" style="width:7px;height:7px;"></span>
+        Optical Camera Feed
+      </span>
+      <span class="card-meta" id="active-cam-label">
+        {% if latest %}{{ latest.camera_id }} &middot; SSD MobileNet V2 FPN{% else %}MJPEG Stream{% endif %}
+      </span>
     </div>
-    <div class="stream-wrap">
-      <img src="{{ url_for('video_feed') }}" alt="Live license plate camera stream">
-      <div class="stream-hud">
-        <div class="hud-row">
-          <span class="hud-badge rec"><span class="pulse-dot"></span>REC &middot; SSD MobileNet V2 FPN</span>
-          <span class="hud-badge">{{ 'DEMO FEED' if demo_mode else 'LIVE STREAM' }}</span>
+
+    <div class="camera-bezel-wrap">
+      <div class="camera-bezel" id="camera-viewport"
+           {% if latest %}data-capture='{{ latest.to_dict() | tojson }}'{% endif %}
+           data-inspect="1" title="Click to inspect full-resolution frame">
+        <img id="camera-stream-img" src="{{ url_for('video_feed') }}"
+             data-live-src="{{ url_for('video_feed') }}"
+             alt="Live license plate camera stream">
+        <div class="optical-scan-line" aria-hidden="true"></div>
+        <span class="reticle tl" aria-hidden="true"></span>
+        <span class="reticle tr" aria-hidden="true"></span>
+        <span class="reticle bl" aria-hidden="true"></span>
+        <span class="reticle br" aria-hidden="true"></span>
+
+        <div class="cam-hud-top">
+          <span class="hud-tag live-dot" id="hud-cam-id">{{ latest.camera_id if latest else 'CAM-01' }} &middot; LIVE</span>
+          <span class="hud-tag">{{ 'DEMO CHANNEL' if demo_mode else 'RTSP STREAM' }}</span>
         </div>
-        <div class="hud-row">
-          <span class="hud-badge">OCR: Iranis 28-class CNN</span>
-          <span class="hud-badge">Format Validator: IR-7D</span>
+        <div class="cam-hud-bottom">
+          <span class="hud-tag">OCR: Iranis 28-Class VGG CNN</span>
+          <span class="hud-tag">Click frame to inspect</span>
         </div>
       </div>
+
+      {% if demo_mode and captures %}
+      <div class="cam-tabs" role="tablist" aria-label="Optical camera channels">
+        {% for cap in captures[:6] %}
+        <button type="button"
+                class="cam-tab {% if loop.first %}cam-tab-active{% else %}cam-tab-idle{% endif %}"
+                data-cam-select='{{ cap.to_dict() | tojson }}'>
+          <span>{{ cap.camera_id }}</span>
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
     </div>
   </article>
 
-  <article class="card" id="spotlight-panel"
+  <!-- Right (5 cols): Latest Recognition Spotlight -->
+  <article class="instrument-card spotlight-card" id="spotlight-panel"
            {% if latest %}data-capture='{{ latest.to_dict() | tojson }}'{% endif %}>
     <div class="card-head">
-      <h2 class="card-title">Latest Detection</h2>
-      <span class="card-meta" id="spotlight-meta">
-        {% if latest %}{{ latest.camera_id }} &middot; {{ latest.date }}{% else %}Waiting for vehicle...{% endif %}
+      <span class="card-kicker">Latest Recognition Spotlight</span>
+      <span class="card-meta tabular-nums" id="spotlight-meta">
+        {% if latest %}{{ latest.camera_id }} &middot; {{ latest.date }}{% else %}Awaiting pass...{% endif %}
       </span>
     </div>
+
     <div class="spotlight-body">
-      <div class="spotlight-plate-stage">
+      <div class="instrument-platen platen-stage">
         <div id="spotlight-plate">
           {% if latest %}
             {{ render_plate(latest.plate, small=false) }}
           {% else %}
-            <span class="pill">No plates detected yet</span>
+            <span class="badge">No plates captured yet</span>
           {% endif %}
         </div>
-        <div class="meta-pills" id="spotlight-pills">
+
+        <div class="meta-row" id="spotlight-pills">
           {% if latest %}
-            <span class="pill raw">{{ latest.text }}</span>
+            <span class="badge mono accent">{{ latest.text }}</span>
             {% if latest.plate and latest.plate.province %}
-              <span class="pill fa">{{ latest.plate.province }}</span>
+              <span class="badge font-persian">{{ latest.plate.province }}</span>
             {% endif %}
             {% if latest.plate and latest.plate.category %}
-              <span class="pill fa">{{ latest.plate.category }}</span>
+              <span class="badge font-persian">{{ latest.plate.category }}</span>
             {% endif %}
             {% if latest.confidence is not none %}
-              <span class="pill conf">{{ '%.1f' % (latest.confidence * 100) }}% OCR</span>
+              <span class="badge conf">{{ '%.1f' % (latest.confidence * 100) }}% OCR</span>
             {% endif %}
           {% endif %}
         </div>
       </div>
 
-      <div class="spotlight-crops">
-        <div class="crop-box" data-inspect="1" title="Click to inspect full frame">
-          <div class="crop-label">Cropped Plate</div>
+      <div>
+        <div class="crop-lbl">Character-by-Character OCR Breakdown</div>
+        <div class="char-breakdown" id="spotlight-chars">
+          {% if latest and latest.plate %}
+            {% for ch in [latest.plate.prefix[0], latest.plate.prefix[1], latest.plate.letter, latest.plate.serial[0], latest.plate.serial[1], latest.plate.serial[2], latest.plate.province_code[0], latest.plate.province_code[1]] %}
+            <div class="char-cell">
+              <span class="char-glyph">{{ ch }}</span>
+              <span class="char-idx">0{{ loop.index }}</span>
+            </div>
+            {% endfor %}
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="crops-grid">
+        <div class="crop-panel" data-inspect="1">
+          <div class="crop-lbl">Cropped Plate</div>
           {% if latest and latest.plate_image %}
             <img id="spotlight-crop-img" src="data:image/jpeg;base64,{{ latest.plate_image }}" alt="Cropped plate">
           {% else %}
             <img id="spotlight-crop-img" alt="Cropped plate">
           {% endif %}
         </div>
-        <div class="crop-box" data-inspect="1" title="Click to inspect OCR boxes">
-          <div class="crop-label">OCR Segmentation</div>
+        <div class="crop-panel" data-inspect="1">
+          <div class="crop-lbl">OCR Segmentation</div>
           {% if latest and latest.ocr_image %}
             <img id="spotlight-ocr-img" src="data:image/jpeg;base64,{{ latest.ocr_image }}" alt="OCR boxes">
           {% else %}
@@ -106,50 +126,87 @@
         </div>
       </div>
 
-      <div class="spotlight-foot">
-        <span>Click any crop to open full-frame lightbox</span>
-        {% if latest %}
-          <button type="button" class="btn btn-sm" data-inspect="1">Inspect Frame</button>
-        {% endif %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding-top:0.35rem;border-top:1px solid var(--border-subtle);">
+        <span class="card-meta">IR-7D Format Validated</span>
+        <button type="button" class="btn btn-accent-tactile btn-sm" data-inspect="1">Inspect Full Frame</button>
       </div>
     </div>
   </article>
 </section>
 
-<!-- Recent Captures Table with Instant Filter -->
-<section class="card">
+<!-- Full-Width Compact Telemetry Summary Strip -->
+<section class="instrument-card telemetry-strip" aria-label="Telemetry summary">
+  <div class="tele-cell">
+    <span class="tele-label">Total Captures</span>
+    <span class="tele-value tabular-nums" id="kpi-total">{{ stats.total }}</span>
+    <span class="tele-sub" id="kpi-total-sub">{{ stats.valid }} validated ({{ stats.valid_rate }}%)</span>
+  </div>
+  <div class="tele-cell">
+    <span class="tele-label">Unique Vehicles</span>
+    <span class="tele-value tabular-nums" id="kpi-unique">{{ stats.unique_plates }}</span>
+    <span class="tele-sub">5s temporal deduplication</span>
+  </div>
+  <div class="tele-cell">
+    <span class="tele-label">{{ 'Avg OCR Confidence' if stats.avg_confidence is not none else 'Validation Rate' }}</span>
+    <span class="tele-value tabular-nums" id="kpi-conf">
+      {{ (stats.avg_confidence ~ '%') if stats.avg_confidence is not none else (stats.valid_rate ~ '%') }}
+    </span>
+    <span class="tele-sub">Iranis 28-class VGG CNN</span>
+  </div>
+  <div class="tele-cell">
+    <span class="tele-label">Province Distribution (Click to Filter)</span>
+    <div class="prov-chips" id="province-chips">
+      <button type="button" class="prov-chip active" data-prov-chip="">
+        <span>All</span>
+        <span class="font-mono tabular-nums" style="opacity:0.7;">{{ stats.total }}</span>
+      </button>
+      {% for prov, cnt in stats.provinces.items() %}
+      <button type="button" class="prov-chip" data-prov-chip="{{ prov }}">
+        <span class="prov-swatch" style="background:var(--swatch-{{ ((loop.index0 % 4) + 1) }});"></span>
+        <span class="font-persian">{{ prov }}</span>
+        <span class="font-mono tabular-nums" style="opacity:0.75;">{{ cnt }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Captured Vehicles Stream with Unified Filtering -->
+<section class="instrument-card">
   <div class="card-head">
-    <h2 class="card-title">Recent Detections</h2>
-    <span class="card-meta" id="table-count">{{ captures|length }} shown</span>
+    <span class="card-kicker">Captured Vehicles Stream</span>
+    <span class="card-meta tabular-nums" id="table-count">{{ captures|length }} shown</span>
   </div>
 
-  <div class="filter-bar">
-    <input id="filter-plate" class="field field-plate" type="search"
-           placeholder="Filter plate (Latin or Persian, e.g. 79D79781, 45Sin)..." aria-label="Filter by plate">
-    <select id="filter-province" class="field" aria-label="Filter by province">
+  <div class="filter-toolbar">
+    <div class="search-wrap">
+      <input id="filter-plate" class="field-tactile" type="search"
+             placeholder="Filter Latin or Persian plate (e.g. 79D79781, 45Sin)..." aria-label="Filter by plate">
+    </div>
+    <select id="filter-province" class="field-tactile" aria-label="Filter by province">
       <option value="">All provinces</option>
       {% for prov in provinces %}
         <option value="{{ prov }}">{{ prov }}</option>
       {% endfor %}
     </select>
-    <select id="filter-category" class="field" aria-label="Filter by category">
+    <select id="filter-category" class="field-tactile" aria-label="Filter by category">
       <option value="">All categories</option>
       {% for cat in categories %}
         <option value="{{ cat }}">{{ cat }}</option>
       {% endfor %}
     </select>
-    <button type="button" id="filter-reset" class="btn btn-ghost btn-sm">Reset</button>
-    <a class="btn btn-primary btn-sm" href="{{ url_for('search') }}">Full Archive Search</a>
+    <button type="button" id="filter-reset" class="btn btn-secondary-tactile btn-sm">Reset</button>
+    <a class="btn btn-accent-tactile btn-sm" href="{{ url_for('search') }}">Full Archive &rarr;</a>
   </div>
 
   <div class="table-scroll">
-    <table class="lpr-table">
+    <table class="stream-table">
       <thead>
         <tr>
-          <th scope="col">Time &amp; Cam</th>
+          <th scope="col">Time &amp; Channel</th>
           <th scope="col">Iranian Plate</th>
           <th scope="col">Raw OCR &amp; Conf</th>
-          <th scope="col">Cropped</th>
+          <th scope="col">Cropped Plate</th>
           <th scope="col">OCR Boxes</th>
           <th scope="col">Inspect</th>
         </tr>
@@ -161,23 +218,23 @@
             data-fa="{{ (cap.plate.template if cap.plate else '')|lower }}"
             data-province="{{ (cap.plate.province or '') if cap.plate else '' }}"
             data-category="{{ (cap.plate.category or '') if cap.plate else '' }}">
-          <td class="cell-time">
+          <td class="time-cell tabular-nums">
             <div>{{ cap.date }}</div>
-            <span class="cam-tag">{{ cap.camera_id }}</span>
+            <span class="cam-badge">{{ cap.camera_id }}</span>
           </td>
           <td>
             {{ render_plate(cap.plate, small=true) }}
             {% if cap.plate and (cap.plate.province or cap.plate.category) %}
-              <div class="cell-meta">
+              <div class="plate-sub font-persian">
                 {{ cap.plate.province or '' }}{% if cap.plate.province and cap.plate.category %} &middot; {% endif %}{{ cap.plate.category or '' }}
               </div>
             {% endif %}
           </td>
           <td>
-            <div class="meta-pills" style="justify-content:flex-start;">
-              <span class="pill raw">{{ cap.text }}</span>
+            <div style="display:flex;gap:0.4rem;flex-wrap:wrap;align-items:center;">
+              <span class="badge mono accent">{{ cap.text }}</span>
               {% if cap.confidence is not none %}
-                <span class="pill conf">{{ '%.1f' % (cap.confidence * 100) }}%</span>
+                <span class="badge conf">{{ '%.1f' % (cap.confidence * 100) }}%</span>
               {% endif %}
             </div>
           </td>
@@ -196,13 +253,13 @@
             {% else %}<span class="card-meta">—</span>{% endif %}
           </td>
           <td>
-            <button type="button" class="btn btn-sm" data-inspect="1">Inspect</button>
+            <button type="button" class="btn btn-secondary-tactile btn-sm" data-inspect="1">Inspect</button>
           </td>
         </tr>
         {% else %}
         <tr class="empty-row">
           <td colspan="6" class="empty-state">
-            No captures yet. Point a camera at a vehicle or start with <code>--demo</code>.
+            No captures recorded yet. Connect a camera or start with <code>--demo</code>.
           </td>
         </tr>
         {% endfor %}

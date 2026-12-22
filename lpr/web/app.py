@@ -18,6 +18,7 @@ import queue
 import threading
 import time
 from datetime import datetime
+from pathlib import Path
 from typing import Iterator
 
 from flask import (
@@ -259,14 +260,26 @@ def create_app(
             "filters": filters or {"plate": "", "province": "", "category": "", "start": "", "end": ""},
         }
 
-    # -- static font asset ------------------------------------------------
+    # -- static font & compiled React SPA assets --------------------------
+    spa_dir = Path(app.static_folder or "") / "app"
+
     @app.route("/assets/fonts/<path:filename>")
     def serve_font(filename: str) -> Response:
         return send_from_directory(str(config.ASSETS_DIR / "fonts"), filename)
 
+    @app.route("/assets/<path:filename>")
+    def serve_spa_assets(filename: str) -> Response:
+        return send_from_directory(str(spa_dir / "assets"), filename)
+
+    @app.route("/images/<path:filename>")
+    def serve_demo_images(filename: str) -> Response:
+        return send_from_directory(str(config.DOCS_IMAGES_DIR), filename)
+
     # -- HTML pages -------------------------------------------------------
     @app.route("/")
-    def index() -> str:
+    def index() -> Response | str:
+        if (spa_dir / "index.html").is_file():
+            return send_from_directory(str(spa_dir), "index.html")
         captures = _load_all_captures(limit=config.WEB_PLATE_LIMIT)
         return render_template("index.html", **_template_context(captures))
 

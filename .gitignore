@@ -18,6 +18,10 @@ data/records/*.record
 # Training checkpoints written mid-run
 models/ocr/VGG_epoch-*.h5
 
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+
 # Editors / OS
 .vscode/
 .idea/

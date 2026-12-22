@@ -15,14 +15,18 @@ def test_demo_pages_and_api_endpoints():
     app.config["TESTING"] = True
     client = app.test_client()
 
-    # Main Control Room page renders Persian plates and zero legacy Bootstrap/jQuery
+    # Main Control Room page serves compiled React SPA (or SSR fallback) with zero legacy Bootstrap/jQuery
     home = client.get("/")
     assert home.status_code == 200
     html = home.get_data(as_text=True)
-    assert "79D79781" in html
-    assert "چهارمحال و بختیاری" in html
+    assert "Iranian Plate Recognition" in html
     assert "bootstrap.min.css" not in html
     assert "socket.io.js" not in html
+
+    # Captures API returns parsed Iranian plates & provinces
+    all_caps = client.get("/api/captures?include_images=0").get_json()
+    assert all_caps["count"] == 6
+    assert any(c["plate"] == "79D79781" and c["province"] == "چهارمحال و بختیاری" for c in all_caps["captures"])
 
     # Health check
     health = client.get("/api/health").get_json()

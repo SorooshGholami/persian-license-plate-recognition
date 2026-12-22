@@ -30,12 +30,12 @@ class DemoRecord:
 
 
 DEMO_RECORDS: tuple[DemoRecord, ...] = (
-    DemoRecord("capture-06", "CAM-04", "2026-07-26 10-46-30.55", "79D79781", 0.984),
-    DemoRecord("capture-05", "CAM-02", "2026-07-26 10-36-51.55", "45Sin86183", 0.968),
-    DemoRecord("capture-04", "CAM-03", "2026-07-26 10-36-11.30", "98D35271", 0.976),
-    DemoRecord("capture-03", "CAM-01", "2026-07-26 10-35-04.69", "97PuV54683", 0.952),
-    DemoRecord("capture-02", "CAM-05", "2026-07-26 10-27-00.15", "56D89871", 0.991),
-    DemoRecord("capture-01", "CAM-06", "2026-07-25 20-52-10.44", "52D68911", 0.973),
+    DemoRecord("capture-06", "CAM-03", "2026-12-22 14-40-48.55", "79D79781", 0.984),
+    DemoRecord("capture-05", "CAM-02", "2026-12-22 14-37-19.55", "45Sin86183", 0.968),
+    DemoRecord("capture-04", "CAM-05", "2026-12-22 14-32-37.30", "98D35271", 0.976),
+    DemoRecord("capture-03", "CAM-04", "2026-12-22 14-26-06.69", "97PuV54683", 0.952),
+    DemoRecord("capture-02", "CAM-06", "2026-12-22 14-19-52.15", "56D89871", 0.991),
+    DemoRecord("capture-01", "CAM-01", "2026-12-22 14-10-23.44", "52D68911", 0.973),
 )
 
 

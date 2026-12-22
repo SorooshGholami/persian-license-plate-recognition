@@ -1,50 +1,80 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-palette="cobalt">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}LPR Control Room{% endblock %}</title>
+  <title>{% block title %}Iranian Plate Recognition — Precision ANPR{% endblock %}</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='lpr.css') }}">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body style="min-height:100vh;display:flex;flex-direction:column;">
 
-<header class="topbar">
-  <div class="topbar-inner">
-    <div class="brand-group">
-      <a class="brand" href="{{ url_for('index') }}">
-        <span class="brand-mark">LPR</span>
-        <span>Iranian Plate Recognition</span>
-        <span class="ver-pill">v{{ version }}</span>
+<header class="inst-header">
+  <div class="inst-header-inner">
+    <!-- Zone 1: Brand Wordmark -->
+    <a class="brand-zone" href="{{ url_for('index') }}">
+      <span class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8" stroke-linecap="round"/>
+          <path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8" stroke-linecap="round"/>
+          <path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16" stroke-linecap="round"/>
+          <path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16" stroke-linecap="round"/>
+          <rect x="7.5" y="9.5" width="9" height="5" rx="1"/>
+        </svg>
+      </span>
+      <span class="brand-name">Iranian Plate Recognition</span>
+    </a>
+
+    <!-- Zone 2: Primary Navigation -->
+    <nav class="nav-zone" aria-label="Primary navigation">
+      <a class="nav-tab {% if request.endpoint == 'index' %}active{% endif %}"
+         href="{{ url_for('index') }}">Live Monitor</a>
+      <a class="nav-tab {% if request.endpoint == 'search' %}active{% endif %}"
+         href="{{ url_for('search') }}">Archive &amp; Search</a>
+    </nav>
+
+    <!-- Zone 3: Palette Switcher, SSE Status & Instrument Controls -->
+    <div class="controls-zone">
+      <div class="palette-switch" role="group" aria-label="Daylight palette">
+        <button type="button" class="pal-opt active" data-palette-btn="cobalt">
+          <span class="pal-dot" style="background:#16337E;"></span>Cobalt
+        </button>
+        <button type="button" class="pal-opt" data-palette-btn="porcelain">
+          <span class="pal-dot" style="background:#181614;"></span>Porcelain
+        </button>
+        <button type="button" class="pal-opt" data-palette-btn="silver">
+          <span class="pal-dot" style="background:#0E4D82;"></span>Silver
+        </button>
+      </div>
+
+      <span id="sse-status" class="sse-status" role="status" aria-live="polite">
+        <span class="sse-dot" aria-hidden="true"></span>
+        <span>SSE Live</span>
+      </span>
+
+      <a id="export-csv-btn" class="btn btn-secondary-tactile" href="{{ url_for('api_export_csv') }}">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="7 10 12 15 17 10" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="12" y1="15" x2="12" y2="3" stroke-linecap="round"/>
+        </svg>
+        <span>Export CSV</span>
       </a>
-      <nav class="nav-links" aria-label="Primary">
-        <a class="nav-link {% if request.endpoint == 'index' %}active{% endif %}"
-           href="{{ url_for('index') }}">Live Console</a>
-        <a class="nav-link {% if request.endpoint == 'search' %}active{% endif %}"
-           href="{{ url_for('search') }}">Archive &amp; Search</a>
-      </nav>
-    </div>
 
-    <div class="top-actions">
-      <span id="sse-status" class="status-pill live" title="Native Server-Sent Events">
-        <span class="pulse-dot"></span>SSE LIVE
-      </span>
-      <span class="status-pill {% if demo_mode %}demo{% endif %}">
-        {{ 'DEMO MODE' if demo_mode else ('DB: ' ~ db_backend|upper) }}
-      </span>
       {% if demo_mode %}
-      <button type="button" id="simulate-pass-btn" class="btn btn-cyan btn-sm">
-        + Simulate Pass
+      <button type="button" id="simulate-pass-btn" class="btn btn-primary-tactile">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" stroke-linecap="round"/>
+          <line x1="5" y1="12" x2="19" y2="12" stroke-linecap="round"/>
+        </svg>
+        <span>Simulate Pass</span>
       </button>
       {% endif %}
-      <a id="export-csv-btn" class="btn btn-sm" href="{{ url_for('api_export_csv') }}">
-        Export CSV
-      </a>
     </div>
   </div>
 </header>
 
-<main class="shell">
+<main class="workspace">
   {% with messages = get_flashed_messages() %}
     {% if messages %}
       <div class="flash-banner" role="alert">
@@ -54,36 +84,40 @@
   {% endwith %}
 
   {% block content %}{% endblock %}
-
-  <footer class="footer-bar">
-    <span>Iranian ANPR Control Room &middot; SSD MobileNet V2 FPN + VGG OCR &middot; REST &amp; SSE</span>
-    <span>API: <code>/api/captures</code> &middot; <code>/api/events</code> &middot; <code>/api/stats</code> &middot; <code>/api/health</code></span>
-  </footer>
 </main>
 
-<!-- Inspection Lightbox Modal -->
+<footer class="inst-footer">
+  <div class="inst-footer-inner">
+    <span>Iranian Plate Recognition &middot; ANPR / LPR v{{ version }}</span>
+    <span class="font-mono tabular-nums" style="font-size:0.71rem;">
+      {{ '6 Optical Channels · Demo Mode' if demo_mode else ('DB: ' ~ db_backend|upper ~ ' · Live RTSP') }} &middot; 5s Deduplication &middot; REST &amp; SSE
+    </span>
+  </div>
+</footer>
+
+<!-- Full-Frame Inspection Lightbox Modal -->
 <div id="inspect-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title">
   <div class="modal-panel">
     <div class="modal-head">
       <div>
-        <strong id="modal-title" style="font-family:var(--mono);font-size:0.82rem;">Capture Inspection</strong>
+        <strong id="modal-title" class="font-mono" style="font-size:0.82rem;color:var(--ink);">Capture Inspection</strong>
         <div id="modal-meta" class="card-meta" style="margin-top:0.15rem;"></div>
       </div>
-      <button type="button" class="btn btn-sm" data-close-modal="1">Close (Esc)</button>
+      <button type="button" class="btn btn-secondary-tactile btn-sm" data-close-modal="1">Close (Esc)</button>
     </div>
     <div class="modal-body">
-      <div style="display:flex;justify-content:center;" id="modal-plate"></div>
+      <div class="instrument-platen" style="padding:0.9rem;display:flex;justify-content:center;" id="modal-plate"></div>
       <div id="modal-frame-wrap">
-        <div class="crop-label">Full Camera Frame (Detection Box)</div>
-        <img id="modal-frame-img" class="modal-frame-img" alt="Full frame capture">
+        <div class="crop-lbl">Full Camera Frame (Detection Bounding Box)</div>
+        <img id="modal-frame-img" class="modal-frame-img" alt="Full camera frame">
       </div>
       <div class="modal-grid">
         <div>
-          <div class="crop-label">Cropped License Plate</div>
+          <div class="crop-lbl">Cropped License Plate</div>
           <img id="modal-crop-img" alt="Cropped plate">
         </div>
         <div>
-          <div class="crop-label">Character Segmentation &amp; OCR</div>
+          <div class="crop-lbl">Character Segmentation &amp; OCR</div>
           <img id="modal-ocr-img" alt="OCR segmentation">
         </div>
       </div>

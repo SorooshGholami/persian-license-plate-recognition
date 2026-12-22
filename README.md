@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/SorooshGholami/persian-license-plate-recognition/actions/workflows/ci.yml/badge.svg)](https://github.com/SorooshGholami/persian-license-plate-recognition/actions/workflows/ci.yml)
 ![Python 3.9–3.11](https://img.shields.io/badge/Python-3.9--3.11-3776ab)
-![Flask + SSE](https://img.shields.io/badge/Web-Flask%20%2B%20Native%20SSE-0ea5e9)
+![React + Tailwind v4](https://img.shields.io/badge/Frontend-React%20%2B%20Tailwind%20v4-38bdf8)
+![Flask + SSE](https://img.shields.io/badge/Backend-Flask%20%2B%20Native%20SSE-0ea5e9)
 ![License](https://img.shields.io/badge/License-Proprietary-slate)
 
 End-to-end detection, Persian character recognition, SQLite/MySQL archiving, and a real-time **Control Room web dashboard** for Iranian vehicle license plates.
@@ -25,8 +26,8 @@ A fine-tuned **SSD MobileNet V2 FPN** locates the plate in a frame, OpenCV conne
 
 ## What is new in v2.0
 
-- **Zero-dependency Dark Control Room UI:** Replaced legacy Bootstrap/jQuery/Socket.IO with a custom glassmorphic dark UI rendering authentic Iranian plates (`I.R. IRAN` band, province code, vehicle category, OCR confidence, and full-frame/crop/OCR inspection lightbox).
-- **Native Server-Sent Events (SSE) + REST API:** Replaced `Flask-SocketIO` with lightweight standard HTTP SSE (`/api/events`) plus `/api/captures`, `/api/stats`, `/api/health`, and UTF-8-BOM `/api/export.csv`. Live detections now include cropped & OCR images in real time.
+- **Modern React + TypeScript + Tailwind CSS v4 Control Room UI:** Replaced legacy Bootstrap/jQuery/Socket.IO with a custom frosted Mist-Graphite glass dashboard (`frontend/`) featuring multi-camera viewport, authentic Iranian plate rendering (`I.R. IRAN` band, province code, vehicle category), per-character OCR breakdown, live province telemetry bar, Archive & Forensic Search view, and full-frame/crop/OCR inspection lightbox.
+- **Native Server-Sent Events (SSE) + REST API:** Replaced `Flask-SocketIO` with lightweight standard HTTP SSE (`/api/events`) plus `/api/captures`, `/api/stats`, `/api/health`, and UTF-8-BOM `/api/export.csv`. Live detections stream cropped & OCR images in real time, and Archive Search queries SQLite/MySQL directly via `/api/captures`.
 - **Built-in SQLite + Disk Search Fallback:** Search works out of the box with zero external database setup (`outputs/lpr.db`, WAL mode), supports both Latin (`45Sin86183`) and Persian (`۴۵س۸۶۱`) queries, and still supports MySQL (`LPR_DB_BACKEND=mysql`).
 - **Temporal Deduplication:** Suppresses redundant saves when the same vehicle stays in frame across consecutive frames (`LPR_DEDUP_SECONDS=5.0`).
 - **One-Command Demo & Docker Mode:** Run `python scripts/run_web.py --demo` or `docker compose up` to launch the full dashboard using real captures with zero GPU, TensorFlow, or camera required.
@@ -118,7 +119,8 @@ python scripts/run_web.py --host 0.0.0.0 --port 5000 # live Control Room
 │   └── web/                   Flask Control Room (REST + SSE + --demo mode)
 ├── scripts/                   CLI entry points (detect_image, detect_video, run_web, train_*)
 ├── assets/                    Persian font (Nazaninb.ttf) & blank plate template
-├── docs/                      Interactive GitHub Pages demo & preview screenshots
+├── docs/                      Interactive GitHub Pages demo (`demo.html`), real capture images & previews
+├── frontend/                  React + TypeScript + Vite + Tailwind CSS v4 Control Room source
 ├── tests/                     Unit & web API test suite (runs without TF/GPU)
 ├── Dockerfile                 Container image for the Control Room
 └── docker-compose.yml         One-command local container deployment
